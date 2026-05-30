@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ConverseClient,
   ConverseAPIError,
-  type Message,
 } from "@jmazzahacks/byteforge-converse-api-js";
 
 type DemoMessage = {
@@ -71,14 +70,25 @@ export default function DemoPage() {
     setPending(true);
     setError(null);
     try {
-      const reply = await client.chat(conversationId, userMsg.content);
-      // Backend chat endpoint currently returns 501 with a message — we
-      // surface the raw payload so the demo is honest about backend state.
-      const assistantContent = pickReplyText(reply);
-      setMessages((m) => [
-        ...m,
-        { role: "assistant", content: assistantContent, ts: Date.now() },
-      ]);
+      const turn = await client.chat(conversationId, userMsg.content);
+      const ts = Date.now();
+      const next: DemoMessage[] = [];
+      if (turn.message.content) {
+        next.push({ role: "assistant", content: turn.message.content, ts });
+      }
+      if (turn.tool_calls && turn.tool_calls.length > 0) {
+        next.push({
+          role: "system",
+          content: `Model requested tool calls: ${turn.tool_calls
+            .map((c) => `${c.name}(${c.arguments})`)
+            .join(", ")}`,
+          ts: ts + 1,
+        });
+      }
+      if (next.length === 0) {
+        next.push({ role: "system", content: "(empty turn)", ts });
+      }
+      setMessages((m) => [...m, ...next]);
     } catch (e) {
       setError(formatError(e));
     } finally {
@@ -176,25 +186,6 @@ function MessageRow({ message }: { message: DemoMessage }) {
         {message.content}
       </div>
     </div>
-  );
-}
-
-function pickReplyText(reply: unknown): string {
-  if (reply && typeof reply === "object" && "message" in reply) {
-    const m = (reply as { message?: unknown }).message;
-    if (typeof m === "string") return m;
-  }
-  if (isMessage(reply)) return reply.content;
-  return JSON.stringify(reply, null, 2);
-}
-
-function isMessage(v: unknown): v is Message {
-  return (
-    !!v &&
-    typeof v === "object" &&
-    "role" in v &&
-    "content" in v &&
-    typeof (v as Message).content === "string"
   );
 }
 
