@@ -1,16 +1,15 @@
 # --- deps stage -----------------------------------------------------------
-FROM node:20-slim AS deps
+FROM node:24.22.1-slim AS deps
 WORKDIR /app
-COPY package.json package-lock.json* ./
-RUN if [ -f package-lock.json ]; then \
-      npm ci; \
-    else \
-      npm install --no-audit --no-fund; \
-    fi
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
 
 # --- builder stage --------------------------------------------------------
-FROM node:20-slim AS builder
+FROM node:24.22.1-slim AS builder
 WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
 
 # Public env vars are baked into the client bundle at build time. Pass via
 # --build-arg NEXT_PUBLIC_CONVERSE_API_URL=... when invoking docker build.
@@ -22,7 +21,7 @@ COPY . .
 RUN npm run build
 
 # --- runner stage ---------------------------------------------------------
-FROM node:20-slim AS runner
+FROM node:24.22.1-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000

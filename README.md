@@ -6,7 +6,8 @@ Real consumers should install [`@jmazzahacks/byteforge-converse-api-js`](../byte
 
 ## Stack
 
-- Next.js 15 (App Router) + React 18
+- Next.js 15.5.28+ (App Router) + React 18
+- sharp 0.35.5+; Docker uses Node.js 24.22.1
 - TypeScript (strict)
 - Tailwind CSS 3
 - `@jmazzahacks/byteforge-converse-api-js` via GitHub
@@ -16,7 +17,7 @@ Real consumers should install [`@jmazzahacks/byteforge-converse-api-js`](../byte
 ```bash
 cp .env.example .env.local       # then point NEXT_PUBLIC_CONVERSE_API_URL at your backend
 
-npm install
+npm ci
 npm run dev                       # http://localhost:3000
 ```
 
@@ -32,12 +33,16 @@ The backend defaults to `http://localhost:5252` (see `byteforge-converse-backend
 ## Docker
 
 ```bash
-docker build \
+docker build --pull \
   --build-arg NEXT_PUBLIC_CONVERSE_API_URL=https://converse.example.com \
   -t byteforge-converse-frontend:dev .
 
 docker run --rm -p 3000:3000 byteforge-converse-frontend:dev
 ```
+
+The committed lockfile is required for Docker builds (`npm ci`). Keep the explicit
+`sharp` dependency at 0.35.5 or newer: Next.js 15 permits older sharp versions.
+All Docker stages use the same patched Node version; use `--pull` when rebuilding.
 
 `NEXT_PUBLIC_CONVERSE_API_URL` must be passed as a `--build-arg` because Next.js bakes `NEXT_PUBLIC_*` values into the client bundle at build time — changing it at container runtime has no effect on the browser bundle.
 
